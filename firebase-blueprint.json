@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered citizen, collection worker, or administrator account profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "enum": ["citizen", "worker", "admin"] },
+        "address": { "type": "string", "maxLength": 300 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "areaType": { "type": "string", "enum": ["Urban", "Rural"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "role", "areaType", "createdAt", "updatedAt"]
+    },
+    "WasteCategory": {
+      "title": "WasteCategory",
+      "description": "Supported municipal waste category.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "colorCode": { "type": "string", "maxLength": 20 },
+        "handlingNotes": { "type": "string", "maxLength": 250 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryId", "categoryName", "description", "colorCode", "isActive", "createdAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Collection worker record and area availability.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "assignedArea": { "type": "string", "maxLength": 120 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "availability": { "type": "string", "enum": ["Available", "Assigned", "On Leave"] },
+        "activeStatus": { "type": "boolean" },
+        "completedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "fullName", "assignedArea", "availability", "activeStatus", "completedCount", "createdAt", "updatedAt"]
+    },
+    "PickupRequest": {
+      "title": "PickupRequest",
+      "description": "Citizen waste collection pickup request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackingCode": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "citizenName": { "type": "string", "maxLength": 120 },
+        "citizenPhone": { "type": "string", "maxLength": 30 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "wasteQuantity": { "type": "number" },
+        "pickupAddress": { "type": "string", "minLength": 3, "maxLength": 350 },
+        "locality": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "areaType": { "type": "string", "enum": ["Urban", "Rural"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "priorityReason": { "type": "string", "maxLength": 250 },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Approved", "Scheduled", "Assigned", "In Progress", "Completed", "Rejected", "Unsuccessful"]
+        },
+        "assignedWorkerId": { "type": "string", "maxLength": 128 },
+        "assignedWorkerName": { "type": "string", "maxLength": 120 },
+        "assignedWorkerUserId": { "type": "string", "maxLength": 128 },
+        "instructions": { "type": "string", "maxLength": 400 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "statusRemarks": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestId", "trackingCode", "userId", "citizenName", "categoryId", "categoryName",
+        "wasteQuantity", "pickupAddress", "locality", "areaType", "latitude", "longitude",
+        "preferredDate", "priority", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkerAssignment": {
+      "title": "WorkerAssignment",
+      "description": "Worker assignment slot mapping a pickup request to a collection worker.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "trackingCode": { "type": "string", "maxLength": 40 },
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerUserId": { "type": "string", "maxLength": 128 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "pickupAddress": { "type": "string", "maxLength": 350 },
+        "assignedDate": { "type": "string", "maxLength": 20 },
+        "scheduledTime": { "type": "string", "maxLength": 40 },
+        "assignmentStatus": { "type": "string", "enum": ["Assigned", "In Progress", "Completed", "Unsuccessful", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assignmentId", "requestId", "workerId", "workerName", "assignedDate", "scheduledTime", "assignmentStatus", "createdAt", "updatedAt"]
+    },
+    "StatusHistory": {
+      "title": "StatusHistory",
+      "description": "Audit trail of every status transition for a pickup request.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "ownerUserId": { "type": "string", "maxLength": 128 },
+        "workerUserId": { "type": "string", "maxLength": 128 },
+        "previousStatus": { "type": "string", "maxLength": 40 },
+        "newStatus": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "remarks": { "type": "string", "maxLength": 350 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["historyId", "requestId", "ownerUserId", "newStatus", "updatedBy", "updatedByName", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification delivered to citizens, workers, or admins.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "trackingCode": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 400 },
+        "type": { "type": "string", "enum": ["submitted", "approved", "rejected", "scheduled", "assigned", "in_progress", "completed", "unsuccessful", "system"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "message", "type", "isRead", "createdAt"]
+    },
+    "PublicStats": {
+      "title": "PublicStats",
+      "description": "Non-PII aggregate summary counts displayed on the public homepage.",
+      "type": "object",
+      "properties": {
+        "totalCitizens": { "type": "number" },
+        "totalRequests": { "type": "number" },
+        "completedPickups": { "type": "number" },
+        "totalCollectedKg": { "type": "number" },
+        "activeWorkers": { "type": "number" },
+        "urbanCount": { "type": "number" },
+        "ruralCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalCitizens", "totalRequests", "completedPickups", "totalCollectedKg", "activeWorkers", "updatedAt"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "Application initialization state document.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededAt": { "type": "string", "format": "date-time" },
+        "seededBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["seeded"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profiles partitioned by userId with strict PII access controls." },
+    "/admins/{userId}": { "schema": "AppMeta", "description": "Admin role membership lookup documents." },
+    "/wasteCategories/{categoryId}": { "schema": "WasteCategory", "description": "Publicly readable catalog of waste categories managed by admins." },
+    "/workers/{workerId}": { "schema": "Worker", "description": "Collection worker roster and area availability." },
+    "/pickupRequests/{requestId}": { "schema": "PickupRequest", "description": "Citizen pickup requests, scheduling metadata, and status." },
+    "/workerAssignments/{assignmentId}": { "schema": "WorkerAssignment", "description": "Worker schedule slots linking workers and requests." },
+    "/statusHistory/{historyId}": { "schema": "StatusHistory", "description": "Immutable status transition timeline records." },
+    "/notifications/{notificationId}": { "schema": "Notification", "description": "User notifications and read states." },
+    "/publicStats/{statId}": { "schema": "PublicStats", "description": "Non-PII aggregate metrics for homepage display." },
+    "/appMeta/{metaId}": { "schema": "AppMeta", "description": "Initialization and sample seed guard flags." }
+  }
+}

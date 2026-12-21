@@ -1,0 +1,6 @@
+{
+  "name": "Smart Waste Collection Scheduling and Monitoring System",
+  "description": "Full-stack waste collection request, rule-based scheduling, worker dispatch, live tracking, interactive OpenStreetMap location picker, analytics, and CSV reporting platform for urban and rural communities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,435 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email.lower() == 'pannidurgach555@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'role', 'areaType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'fullName', 'email', 'phone', 'role', 'address',
+          'locality', 'areaType', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() <= 160
+        && isOptionalString(data, 'phone', 30)
+        && data.role in ['citizen', 'worker', 'admin']
+        && isOptionalString(data, 'address', 300)
+        && isOptionalString(data, 'locality', 80)
+        && data.areaType in ['Urban', 'Rural']
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWasteCategory(data) {
+      return data.keys().hasAll(['categoryId', 'categoryName', 'description', 'colorCode', 'isActive', 'createdAt'])
+        && data.keys().hasOnly(['categoryId', 'categoryName', 'description', 'colorCode', 'handlingNotes', 'isActive', 'createdAt'])
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.colorCode is string && data.colorCode.size() <= 20
+        && isOptionalString(data, 'handlingNotes', 250)
+        && data.isActive is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll(['workerId', 'fullName', 'assignedArea', 'availability', 'activeStatus', 'completedCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'workerId', 'userId', 'fullName', 'email', 'phone', 'assignedArea',
+          'locality', 'availability', 'activeStatus', 'completedCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workerId)
+        && isOptionalString(data, 'userId', 128)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'phone', 30)
+        && data.assignedArea is string && data.assignedArea.size() <= 120
+        && isOptionalString(data, 'locality', 80)
+        && data.availability in ['Available', 'Assigned', 'On Leave']
+        && data.activeStatus is bool
+        && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPickupRequest(data) {
+      return data.keys().hasAll([
+          'requestId', 'trackingCode', 'userId', 'citizenName', 'categoryId', 'categoryName',
+          'wasteQuantity', 'pickupAddress', 'locality', 'areaType', 'latitude', 'longitude',
+          'preferredDate', 'priority', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'trackingCode', 'userId', 'citizenName', 'citizenPhone',
+          'categoryId', 'categoryName', 'wasteQuantity', 'pickupAddress', 'locality',
+          'areaType', 'latitude', 'longitude', 'preferredDate', 'scheduledDate',
+          'timeSlot', 'priority', 'priorityReason', 'status', 'assignedWorkerId',
+          'assignedWorkerName', 'assignedWorkerUserId', 'instructions',
+          'rejectionReason', 'statusRemarks', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.requestId)
+        && data.trackingCode is string && data.trackingCode.size() >= 3 && data.trackingCode.size() <= 40
+        && isValidId(data.userId)
+        && data.citizenName is string && data.citizenName.size() >= 1 && data.citizenName.size() <= 120
+        && isOptionalString(data, 'citizenPhone', 30)
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80
+        && data.wasteQuantity is number && data.wasteQuantity > 0 && data.wasteQuantity <= 5000
+        && data.pickupAddress is string && data.pickupAddress.size() >= 3 && data.pickupAddress.size() <= 350
+        && data.locality is string && data.locality.size() >= 1 && data.locality.size() <= 80
+        && data.areaType in ['Urban', 'Rural']
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.preferredDate is string && data.preferredDate.size() >= 8 && data.preferredDate.size() <= 20
+        && isOptionalString(data, 'scheduledDate', 20)
+        && isOptionalString(data, 'timeSlot', 40)
+        && data.priority in ['High', 'Medium', 'Low']
+        && isOptionalString(data, 'priorityReason', 250)
+        && data.status in ['Submitted', 'Approved', 'Scheduled', 'Assigned', 'In Progress', 'Completed', 'Rejected', 'Unsuccessful']
+        && isOptionalString(data, 'assignedWorkerId', 128)
+        && isOptionalString(data, 'assignedWorkerName', 120)
+        && isOptionalString(data, 'assignedWorkerUserId', 128)
+        && isOptionalString(data, 'instructions', 400)
+        && isOptionalString(data, 'rejectionReason', 300)
+        && isOptionalString(data, 'statusRemarks', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerAssignment(data) {
+      return data.keys().hasAll([
+          'assignmentId', 'requestId', 'workerId', 'workerName',
+          'assignedDate', 'scheduledTime', 'assignmentStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'assignmentId', 'requestId', 'trackingCode', 'workerId', 'workerUserId',
+          'workerName', 'locality', 'pickupAddress', 'assignedDate', 'scheduledTime',
+          'assignmentStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.assignmentId)
+        && isValidId(data.requestId)
+        && isOptionalString(data, 'trackingCode', 40)
+        && isValidId(data.workerId)
+        && isOptionalString(data, 'workerUserId', 128)
+        && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 120
+        && isOptionalString(data, 'locality', 80)
+        && isOptionalString(data, 'pickupAddress', 350)
+        && data.assignedDate is string && data.assignedDate.size() >= 8 && data.assignedDate.size() <= 20
+        && data.scheduledTime is string && data.scheduledTime.size() >= 1 && data.scheduledTime.size() <= 40
+        && data.assignmentStatus in ['Assigned', 'In Progress', 'Completed', 'Unsuccessful', 'Cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatusHistory(data) {
+      return data.keys().hasAll([
+          'historyId', 'requestId', 'ownerUserId', 'newStatus', 'updatedBy', 'updatedByName', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'historyId', 'requestId', 'ownerUserId', 'workerUserId', 'previousStatus',
+          'newStatus', 'updatedBy', 'updatedByName', 'remarks', 'updatedAt'
+        ])
+        && isValidId(data.historyId)
+        && isValidId(data.requestId)
+        && isValidId(data.ownerUserId)
+        && isOptionalString(data, 'workerUserId', 128)
+        && isOptionalString(data, 'previousStatus', 40)
+        && data.newStatus is string && data.newStatus.size() >= 1 && data.newStatus.size() <= 40
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 120
+        && isOptionalString(data, 'remarks', 350)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notificationId', 'userId', 'message', 'type', 'isRead', 'createdAt'])
+        && data.keys().hasOnly([
+          'notificationId', 'userId', 'requestId', 'trackingCode', 'message', 'type', 'isRead', 'createdAt'
+        ])
+        && isValidId(data.notificationId)
+        && isValidId(data.userId)
+        && isOptionalString(data, 'requestId', 128)
+        && isOptionalString(data, 'trackingCode', 40)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.type in ['submitted', 'approved', 'rejected', 'scheduled', 'assigned', 'in_progress', 'completed', 'unsuccessful', 'system']
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicStats(data) {
+      return data.keys().hasAll(['totalCitizens', 'totalRequests', 'completedPickups', 'totalCollectedKg', 'activeWorkers', 'updatedAt'])
+        && data.keys().hasOnly([
+          'totalCitizens', 'totalRequests', 'completedPickups', 'totalCollectedKg',
+          'activeWorkers', 'urbanCount', 'ruralCount', 'updatedAt'
+        ])
+        && data.totalCitizens is number && data.totalCitizens >= 0
+        && data.totalRequests is number && data.totalRequests >= 0
+        && data.completedPickups is number && data.completedPickups >= 0
+        && data.totalCollectedKg is number && data.totalCollectedKg >= 0
+        && data.activeWorkers is number && data.activeWorkers >= 0
+        && (!('urbanCount' in data) || (data.urbanCount is number && data.urbanCount >= 0))
+        && (!('ruralCount' in data) || (data.ruralCount is number && data.ruralCount >= 0))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppMeta(data) {
+      return data.keys().hasAll(['seeded'])
+        && data.keys().hasOnly(['seeded', 'seededAt', 'seededBy'])
+        && data.seeded is bool
+        && (!('seededAt' in data) || data.seededAt is timestamp)
+        && isOptionalString(data, 'seededBy', 128);
+    }
+
+    // --- Collection Rules ---
+
+    // Admins lookup collection
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // User Profiles (strict PII protection)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isEmailVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            incoming().role == 'citizen' ||
+            (incoming().role == 'admin' && request.auth.token.email == 'pannidurgach555@gmail.com')
+          )
+        )
+      );
+      allow update: if isValidId(userId) && isEmailVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId
+          && incoming().userId == existing().userId
+          && incoming().role == existing().role
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'address', 'locality', 'areaType', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Waste Categories (public read, admin write)
+    match /wasteCategories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidWasteCategory(incoming());
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Workers (admin full control, linked worker self-read & availability update)
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(workerId) && isAdmin() && isValidWorker(incoming());
+      allow update: if isValidId(workerId) && isEmailVerified() && isValidWorker(incoming()) && (
+        isAdmin() || (
+          existing().userId == request.auth.uid
+          && incoming().workerId == existing().workerId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['availability', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    // Pickup Requests
+    match /pickupRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isAdmin()
+        || existing().userId == request.auth.uid
+        || existing().assignedWorkerUserId == request.auth.uid
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.userId == request.auth.uid
+          || resource.data.assignedWorkerUserId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(requestId) && isEmailVerified() && isValidPickupRequest(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid
+          && incoming().status == 'Submitted'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (!('assignedWorkerId' in incoming()) || incoming().assignedWorkerId == '')
+          && (!('assignedWorkerUserId' in incoming()) || incoming().assignedWorkerUserId == '')
+        )
+      );
+      allow update: if isValidId(requestId) && isEmailVerified() && isValidPickupRequest(incoming()) && (
+        isAdmin() || (
+          // Terminal state locking for non-admins
+          !(existing().status in ['Completed', 'Rejected'])
+          && incoming().requestId == existing().requestId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Citizen owner editing instructions while Submitted
+            (
+              existing().userId == request.auth.uid
+              && existing().status == 'Submitted'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['instructions', 'preferredDate', 'updatedAt'])
+            ) ||
+            // Assigned worker updating status & remarks
+            (
+              existing().assignedWorkerUserId == request.auth.uid
+              && existing().status in ['Assigned', 'In Progress', 'Unsuccessful']
+              && incoming().status in ['In Progress', 'Completed', 'Unsuccessful']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'statusRemarks', 'updatedAt'])
+            )
+          )
+        )
+      );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Worker Assignments
+    match /workerAssignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isSignedIn() && (isAdmin() || existing().workerUserId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.workerUserId == request.auth.uid);
+      allow create: if isValidId(assignmentId) && isAdmin() && isValidWorkerAssignment(incoming());
+      allow update: if isValidId(assignmentId) && isEmailVerified() && isValidWorkerAssignment(incoming()) && (
+        isAdmin() || (
+          existing().workerUserId == request.auth.uid
+          && !(existing().assignmentStatus in ['Completed', 'Cancelled'])
+          && incoming().assignmentId == existing().assignmentId
+          && incoming().requestId == existing().requestId
+          && incoming().workerId == existing().workerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().assignmentStatus in ['In Progress', 'Completed', 'Unsuccessful']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['assignmentStatus', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+
+    // Status History (immutable audit log)
+    match /statusHistory/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn() && (
+        isAdmin()
+        || existing().ownerUserId == request.auth.uid
+        || existing().workerUserId == request.auth.uid
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.ownerUserId == request.auth.uid
+          || resource.data.workerUserId == request.auth.uid
+        )
+      );
+      allow create: if isValidId(historyId) && isEmailVerified() && isValidStatusHistory(incoming()) && (
+        isAdmin() || (
+          incoming().updatedAt == request.time
+          && incoming().updatedBy == request.auth.uid
+          && (
+            (incoming().ownerUserId == request.auth.uid && incoming().newStatus == 'Submitted')
+            || (incoming().workerUserId == request.auth.uid && incoming().newStatus in ['In Progress', 'Completed', 'Unsuccessful'])
+          )
+        )
+      );
+      allow update: if false;
+      allow delete: if isValidId(historyId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isEmailVerified() && isValidNotification(incoming()) && (
+        isAdmin() || (
+          incoming().createdAt == request.time
+          && (
+            incoming().userId == request.auth.uid ||
+            (
+              'requestId' in incoming()
+              && incoming().requestId != ''
+              && exists(/databases/$(database)/documents/pickupRequests/$(incoming().requestId))
+              && get(/databases/$(database)/documents/pickupRequests/$(incoming().requestId)).data.assignedWorkerUserId == request.auth.uid
+              && get(/databases/$(database)/documents/pickupRequests/$(incoming().requestId)).data.userId == incoming().userId
+            )
+          )
+        )
+      );
+      allow update: if isValidId(notificationId) && isEmailVerified() && isValidNotification(incoming()) && (
+        isAdmin() || (
+          existing().userId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+        )
+      );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // Public Aggregate Stats (non-PII homepage metrics)
+    match /publicStats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if true;
+      allow create, update: if isValidId(statId) && isAdmin() && isValidPublicStats(incoming());
+      allow delete: if isValidId(statId) && isAdmin();
+    }
+
+    // App Meta / Seeding guard
+    match /appMeta/{metaId} {
+      allow get: if isValidId(metaId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(metaId) && isAdmin() && isValidAppMeta(incoming());
+      allow delete: if isValidId(metaId) && isAdmin();
+    }
+  }
+}
